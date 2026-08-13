@@ -1,0 +1,46 @@
+/* WHY @import "tailwindcss" (v4 syntax) instead of the old @tailwind base/components/utilities
+   directives: Tailwind v4 collapses those three directives into one import and does
+   config via CSS (@theme) instead of tailwind.config.js by default, which is simpler
+   for a project that doesn't need heavy customization in Phase 1. */
+@import "tailwindcss";
+
+/* WHY define brand colors as CSS variables here instead of only in JSX classNames:
+   lets us reuse the same palette in inline SVG icons / status badges without
+   re-typing hex codes everywhere, and makes future theming (dark mode, white-label
+   for multi-tenant SaaS) a one-file change. */
+@theme {
+  --color-brand-50: #fff7ed;
+  --color-brand-500: #ea580c;
+  --color-brand-600: #c2410c;
+  --color-brand-700: #9a3412;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  background-color: #f8fafc;
+}
+
+/* WHY print styles live here instead of inline: window.print() prints the
+   whole page by default. These rules hide everything except the bill modal
+   content (marked with .print-area), so a kitchen can print a clean 80mm
+   receipt without the nav bar, background, or page chrome. */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .print-area,
+  .print-area * {
+    visibility: visible;
+  }
+  .print-area {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 80mm;
+    max-height: none;
+    overflow: visible;
+    box-shadow: none;
+    border-radius: 0;
+  }
+}

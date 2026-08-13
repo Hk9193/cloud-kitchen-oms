@@ -1,0 +1,94 @@
+# WHY a single docker-compose.yml (not separate dev/prod files) for Phase 1:
+# keeps the "docker compose up -d" promise from spec section 26 simple.
+# Environment-specific behavior (debug vs production) is controlled entirely
+# through the .env file's values, not through swapping compose files —
+# matching the 12-factor / env-var-driven approach used throughout the app.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-oms_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-oms_password}
+      POSTGRES_DB: ${POSTGRES_DB:-cloud_kitchen_oms}
+    volumes:
+      # WHY a named volume instead of a bind mount: named volumes are managed
+      # by the Docker engine and work identically across every host OS/VPS
+      # provider, whereas bind-mount paths (e.g. ./data/postgres) can hit
+      # permission mismatches between the container's postgres UID and the
+      # host user on some distros.
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-oms_user}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - oms_network
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+    networks:
+      - oms_network
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      # WHY these two are constructed here rather than left to .env alone:
+      # they reference the in-network service names (postgres/redis), which
+      # only resolve inside this compose network — keeping them here avoids
+      # the operator having to know Docker's internal DNS scheme when filling
+      # out .env.
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-oms_user}:${POSTGRES_PASSWORD:-oms_password}@postgres:5432/${POSTGRES_DB:-cloud_kitchen_oms}
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - oms_network
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - backend
+    networks:
+      - oms_network
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    ports:
+      # WHY only Nginx publishes a host port: postgres/redis/backend/frontend
+      # stay on the internal Docker network only, unreachable from outside
+      # the VPS. Nginx is the single, deliberate public entry point — this is
+      # what makes the "no secrets/DB exposed to the internet" security
+      # posture (spec section 20) automatic rather than something the
+      # operator has to remember to configure.
+      - "${HTTP_PORT:-80}:80"
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - backend
+      - frontend
+    networks:
+      - oms_network
+
+networks:
+  oms_network:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  redis_data:

@@ -1,0 +1,38 @@
+# --- Secrets: never commit these ---
+.env
+*.env
+!*.env.example
+
+# --- Backend ---
+backend/venv/
+backend/__pycache__/
+backend/**/__pycache__/
+backend/*.egg-info/
+backend/.pytest_cache/
+.pgserver_oms
+# --- Backend local dev/test helper scripts (not part of the app) ---
+backend/start_pg.py
+backend/fix_db_url.py
+backend/check_db.py
+backend/test_api.py
+backend/verify_stack.py
+backend/test_bin.py
+backend/test_pgserver*.py
+backend/verify_import.py
+
+# --- Frontend ---
+frontend/node_modules/
+frontend/dist/
+
+# --- Frontend build artifacts / downloaded packages ---
+frontend/*.tgz
+frontend/*.log
+
+# --- Database backups (kept out of git; use the backup/restore scripts) ---
+database/backups/
+
+# --- OS / editor cruft ---
+.DS_Store
+.vscode/
+.idea/
+*.log
